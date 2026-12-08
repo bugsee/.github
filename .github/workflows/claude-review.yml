@@ -65,17 +65,14 @@ jobs:
       # claude-code-action installs Claude Code itself with `curl claude.ai/install.sh`:
       # 3 attempts, 5 s apart. claude.ai rate-limits per IP and our runners share one,
       # so a burst of PRs gets 429 on all three and the job fails without reviewing
-      # anything. Install it here instead: reuse a cached/pre-installed copy, and
-      # retry with a long, jittered backoff. The version is the one the action pins
+      # anything. Install it here instead: reuse an installed copy, and retry with a
+      # long, jittered backoff. The version is the one the action pins
       # (src/entrypoints/run.ts); bump it together with the action.
-      - name: Restore Claude Code
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.local/bin/claude
-            ~/.local/share/claude
-          key: claude-code-${{ runner.os }}-${{ runner.arch }}-${{ env.CLAUDE_CODE_VERSION }}
-
+      #
+      # No actions/cache here on purpose. This workflow only runs on pull_request, and a cache
+      # saved from a PR is visible to that PR alone, so every PR stored its own 349 MB copy
+      # (claude-code-Linux-ARM64-<version>) and nothing could ever reuse one. The pool runners
+      # are persistent, so the binary stays in ~/.local/bin after the first install anyway.
       - name: Install Claude Code
         id: claude
         # Explicit shell: the default `bash -e {0}` has no pipefail, so a 429 from curl
