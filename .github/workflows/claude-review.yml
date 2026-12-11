@@ -32,10 +32,10 @@ jobs:
       github.actor != 'bugsee-ai-skills-sync[bot]' &&
       (github.actor != 'coderabbitai[bot]' ||
         (github.event.action == 'labeled' && github.event.label.name == 'deep-review'))
-    # Private repos use our self-hosted pool (GitHub-hosted minutes are billed); public
-    # repos use GitHub-hosted runners, which are free for them and keep untrusted PR
-    # code off our machines.
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ARM64"]') || 'ubuntu-latest' }}
+    # GitHub-hosted runners for every repository, public and private: each run gets a
+    # fresh VM, so PR code never runs on our own machines. (Private repos used to go to
+    # the self-hosted ARM64 pool.)
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       CLAUDE_CODE_VERSION: "2.1.308"
@@ -71,8 +71,8 @@ jobs:
       #
       # No actions/cache here on purpose. This workflow only runs on pull_request, and a cache
       # saved from a PR is visible to that PR alone, so every PR stored its own 349 MB copy
-      # (claude-code-Linux-ARM64-<version>) and nothing could ever reuse one. The pool runners
-      # are persistent, so the binary stays in ~/.local/bin after the first install anyway.
+      # (claude-code-Linux-<arch>-<version>) and nothing could ever reuse one. GitHub-hosted
+      # runners start clean, so each run installs the pinned version once.
       - name: Install Claude Code
         id: claude
         # Explicit shell: the default `bash -e {0}` has no pipefail, so a 429 from curl
