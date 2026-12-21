@@ -32,7 +32,8 @@ ATTEMPTS = 5
 SEMVER = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
     r"(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?"
-    r"(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$"
+    r"(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$",
+    re.ASCII,  # \d must not match non-ASCII digits such as "١"
 )
 
 
@@ -124,7 +125,9 @@ def update(sdk, version, bucket, workdir):
         write(bucket, key, doc, None, workdir)
         return f"created {key} with latest {version}"
 
-    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA or doc.get("sdk") != sdk:
+    # bool is an int in Python, so `true == 1`: reject it explicitly
+    schema = doc.get("schema") if isinstance(doc, dict) else None
+    if not isinstance(doc, dict) or isinstance(schema, bool) or schema != SCHEMA or doc.get("sdk") != sdk:
         sys.exit(f"::error::s3://{bucket}/{key} is not a schema {SCHEMA} file for '{sdk}'; leaving it alone.")
 
     current = doc.get("latest")

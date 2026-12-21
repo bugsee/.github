@@ -65,7 +65,7 @@ class CompareTest(unittest.TestCase):
                 self.assertEqual(m.compare(a, b), (i > j) - (i < j), f"{a} vs {b}")
 
     def test_parse_rejects_non_semver(self):
-        for bad in ["1.2", "v1.2.3", "01.2.3", "1.2.3.4", "", None, 7]:
+        for bad in ["1.2", "v1.2.3", "01.2.3", "1.2.3.4", "", None, 7, "1.2.3\u0661", "\u0661.0.0"]:
             self.assertIsNone(m.parse(bad), bad)
 
 
@@ -191,10 +191,12 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(self.stored("android")["latest"], "7.2.0")
 
     def test_leaves_a_foreign_or_corrupt_file_alone(self):
-        self.seed("android", {"schema": 2, "sdk": "android", "latest": "7.2.0"})
-        r = self.run_script("--sdk", "android", "--version", "7.3.0")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("not a schema 1 file", r.stderr)
+        for schema in (2, True, "1"):
+            self.seed("android", {"schema": schema, "sdk": "android", "latest": "7.2.0"})
+            r = self.run_script("--sdk", "android", "--version", "7.3.0")
+            self.assertNotEqual(r.returncode, 0, schema)
+            self.assertIn("not a schema 1 file", r.stderr)
+            self.assertEqual(self.stored("android")["latest"], "7.2.0")
         os.makedirs(os.path.dirname(self.path("ios")), exist_ok=True)
         with open(self.path("ios"), "w") as f:
             f.write("{not json")
