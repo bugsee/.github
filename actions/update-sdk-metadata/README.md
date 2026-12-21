@@ -18,7 +18,8 @@ What it does:
 - Never lowers `latest`: a 6.x patch released after 7.0 leaves `latest` at 7.0.
 - Ignores pre-releases unless `allow-prerelease: 'true'`, so a beta is not pushed to every customer as the
   version to update to.
-- Writes `public-read`, `Cache-Control: max-age=300`: a release shows within about five minutes.
+- Writes `public-read`, `Cache-Control: no-cache`: CloudFront and browsers may keep the file but revalidate it
+  (by ETag, usually a 304) before every use, so a release shows at once.
 - Without `role-to-assume` it fails, so a release whose metadata was not updated is visible. A repository
   that adopts the step before its role exists can pass `allow-missing-role: 'true'` to get a warning
   instead; remove it once the role is set up.
@@ -64,6 +65,10 @@ Setup, in this order (each script shows what it will do without `--apply` where 
 3. `iam/grant-appserver.sh` (AWS admin): lets the production appserver read and write `sdk/meta/*`.
 4. `iam/seed-sdk-meta.sh --apply` (AWS admin): uploads the native `floors.json` files and the current
    `latest.json` files, leaving any existing file alone.
+
+`iam/set-cache-control.sh --apply` (AWS admin) rewrites the headers of every file under `sdk/meta/` to
+`Cache-Control: no-cache` without changing content, for files written before the writers switched from
+`max-age=300`.
 
 Staging runs in another AWS account and reads the production files too. Without access it falls back to the
 built-in defaults (logged). To grant it, the production bucket policy must allow the staging appserver role

@@ -131,7 +131,7 @@ class UpdateTest(unittest.TestCase):
         self.seed("ios", {"schema": 1, "sdk": "ios", "latest": "6.0.0"})
         self.run_script("--sdk", "ios", "--version", "6.1.0")
         put = [c for c in self.calls() if "put-object" in c][0]
-        for part in ["--acl public-read", "--cache-control max-age=300", "--content-type application/json",
+        for part in ["--acl public-read", "--cache-control no-cache", "--content-type application/json",
                      "--if-match", "--key sdk/meta/ios/latest.json", "--bucket download.bugsee.com"]:
             self.assertIn(part, put)
 

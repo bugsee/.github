@@ -39,7 +39,7 @@ put() { # put <sdk> <file> <json>
     return
   fi
   if out=$(aws s3api put-object --bucket "$BUCKET" --key "$key" --body "$body" \
-    --content-type application/json --cache-control max-age=300 --acl public-read \
+    --content-type application/json --cache-control no-cache --acl public-read \
     --if-none-match '*' 2>&1); then
     echo "created $key"
   elif grep -q PreconditionFailed <<<"$out"; then
