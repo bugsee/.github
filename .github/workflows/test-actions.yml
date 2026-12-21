@@ -1,0 +1,23 @@
+name: Test actions
+
+on:
+  pull_request:
+    paths: ["actions/**", "iam/**", ".github/workflows/test-actions.yml"]
+  push:
+    branches: [main]
+    paths: ["actions/**", "iam/**", ".github/workflows/test-actions.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: update-sdk-metadata
+        run: python3 -m unittest discover -s actions/update-sdk-metadata -v
+      - name: Lint the IAM template
+        run: pipx run cfn-lint iam/sdk-metadata-roles.yaml
+      - name: Lint the setup scripts
+        run: shellcheck -x iam/*.sh
