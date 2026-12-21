@@ -1,0 +1,442 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  One IAM role per SDK for the update-sdk-metadata action
+  (actions/update-sdk-metadata). Each role may only read and write its own SDK's
+  file, s3://<bucket>/sdk/meta/<id>/versions.json, and may only be assumed from
+  that SDK's repository, from its GitHub Environment `sdk-metadata`.
+  The GitHub OIDC provider is account-global and already exists (the viewer, the
+  appserver and the android/cocoa deploys use it); this stack does not own it.
+
+  After applying: store each role's ARN (stack outputs) as the variable
+  SDK_METADATA_ROLE_ARN of the `sdk-metadata` environment in that SDK's repository,
+  and restrict that environment's deployment branches to `main` and tags `v*`.
+
+# Why the trust names numeric ids (repo:<org>@<orgId>/<repo>@<repoId>:...):
+# this org has GitHub's immutable OIDC subject claims enabled, so a role that trusts
+# the documented `repo:<org>/<repo>:...` form never matches. The ids also survive a
+# rename: a renamed repo cannot be impersonated by whoever claims its old name.
+# A fork has its own repo id, so it can never assume these roles.
+
+Parameters:
+  BucketName:
+    Type: String
+    Default: download.bugsee.com
+  GitHubOrg:
+    Type: String
+    Default: bugsee
+  GitHubOrgId:
+    Type: String
+    Default: "17132399"
+  GitHubEnvironment:
+    Type: String
+    Default: sdk-metadata
+
+Resources:
+  AndroidRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-android
+      Description: update-sdk-metadata for bugsee-android (android)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-android@1317116642:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-android
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/android/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/android/versions.json
+
+  IosRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-ios
+      Description: update-sdk-metadata for bugsee-cocoa (ios)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-cocoa@1344764950:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-ios
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/ios/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/ios/versions.json
+
+  JavascriptRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-javascript
+      Description: update-sdk-metadata for bugsee-javascript (javascript)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-javascript@1275261103:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-javascript
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/javascript/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/javascript/versions.json
+
+  RustRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-rust
+      Description: update-sdk-metadata for bugsee-rust (rust)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-rust@1311151990:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-rust
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/rust/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/rust/versions.json
+
+  FlutterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-flutter
+      Description: update-sdk-metadata for bugsee-flutter (flutter)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-flutter@1374083096:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-flutter
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/flutter/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/flutter/versions.json
+
+  ReactNativeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-react-native
+      Description: update-sdk-metadata for bugsee-react-native (react_native)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-react-native@1313754184:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-react-native
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/react_native/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/react_native/versions.json
+
+  KmpRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-kmp
+      Description: update-sdk-metadata for bugsee-kotlin-multiplatform (kmp)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-kotlin-multiplatform@1374084252:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-kmp
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/kmp/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/kmp/versions.json
+
+  UnityRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-unity
+      Description: update-sdk-metadata for bugsee-unity (unity)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-unity@1159109442:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-unity
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/unity/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/unity/versions.json
+
+  CapacitorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-capacitor
+      Description: update-sdk-metadata for bugsee-capacitor (capacitor)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-capacitor@1392709534:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-capacitor
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/capacitor/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/capacitor/versions.json
+
+  CordovaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-cordova
+      Description: update-sdk-metadata for bugsee-cordova (cordova)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-cordova@1383065267:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-cordova
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/cordova/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/cordova/versions.json
+
+  DotnetRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bugsee-sdk-metadata-dotnet
+      Description: update-sdk-metadata for bugsee-dotnet (dotnet)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOrg}@${GitHubOrgId}/bugsee-dotnet@1374083485:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: sdk-metadata-dotnet
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/dotnet/versions.json
+              # lets a missing file read as 404 (NoSuchKey) rather than 403
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::${BucketName}
+                Condition:
+                  StringEquals:
+                    s3:prefix: sdk/meta/dotnet/versions.json
+
+Outputs:
+  AndroidRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-android
+    Value: !GetAtt AndroidRole.Arn
+  IosRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-cocoa
+    Value: !GetAtt IosRole.Arn
+  JavascriptRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-javascript
+    Value: !GetAtt JavascriptRole.Arn
+  RustRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-rust
+    Value: !GetAtt RustRole.Arn
+  FlutterRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-flutter
+    Value: !GetAtt FlutterRole.Arn
+  ReactNativeRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-react-native
+    Value: !GetAtt ReactNativeRole.Arn
+  KmpRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-kotlin-multiplatform
+    Value: !GetAtt KmpRole.Arn
+  UnityRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-unity
+    Value: !GetAtt UnityRole.Arn
+  CapacitorRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-capacitor
+    Value: !GetAtt CapacitorRole.Arn
+  CordovaRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-cordova
+    Value: !GetAtt CordovaRole.Arn
+  DotnetRoleArn:
+    Description: SDK_METADATA_ROLE_ARN for bugsee-dotnet
+    Value: !GetAtt DotnetRole.Arn

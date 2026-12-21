@@ -1,0 +1,67 @@
+name: Update SDK version metadata
+description: >
+  After a release, set `latest` in the SDK's version file at
+  https://download.bugsee.com/sdk/meta/<sdk>/versions.json. Keeps every other
+  field, never lowers `latest`, and by default ignores pre-releases.
+  Needs `id-token: write` on the calling job.
+
+inputs:
+  sdk:
+    description: >
+      File id: android, ios, javascript, rust (native families), or flutter,
+      react_native, kmp, unity, capacitor, cordova, dotnet (wrappers).
+    required: true
+  version:
+    description: The version just released (x.y.z[-pre]); a leading `v` is accepted.
+    required: true
+  role-to-assume:
+    description: >
+      ARN of this SDK's IAM role (iam/sdk-metadata-roles.yaml). Empty: the step
+      warns and does nothing, so a repo can adopt the step before its role exists.
+    required: false
+    default: ""
+  allow-prerelease:
+    description: "'true' lets a pre-release become `latest`."
+    required: false
+    default: "false"
+  aws-region:
+    required: false
+    default: us-west-2
+  bucket:
+    required: false
+    default: download.bugsee.com
+
+runs:
+  using: composite
+  steps:
+    - name: Check the role is configured
+      id: role
+      shell: bash
+      env:
+        ROLE: ${{ inputs.role-to-assume }}
+      run: |
+        if [ -z "$ROLE" ]; then
+          echo "::warning::No role-to-assume (SDK_METADATA_ROLE_ARN is not set): the SDK version file was NOT updated."
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Configure AWS credentials (OIDC)
+      if: steps.role.outputs.configured == 'true'
+      uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+      with:
+        role-to-assume: ${{ inputs.role-to-assume }}
+        aws-region: ${{ inputs.aws-region }}
+
+    - name: Update versions.json
+      if: steps.role.outputs.configured == 'true'
+      shell: bash
+      env:
+        SDK: ${{ inputs.sdk }}
+        VERSION: ${{ inputs.version }}
+        BUCKET: ${{ inputs.bucket }}
+        ALLOW_PRERELEASE: ${{ inputs.allow-prerelease }}
+      run: >
+        python3 "$GITHUB_ACTION_PATH/update_sdk_metadata.py"
+        --sdk "$SDK" --version "$VERSION" --bucket "$BUCKET" --allow-prerelease "$ALLOW_PRERELEASE"
