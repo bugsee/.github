@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Set `latest` in an SDK's version file on download.bugsee.com after a release.
+"""Set `latest` in an SDK's latest.json on download.bugsee.com after a release.
 
-Reads s3://<bucket>/sdk/meta/<sdk>/versions.json, sets `latest` and `updated_at`,
+Reads s3://<bucket>/sdk/meta/<sdk>/latest.json, sets `latest` and `updated_at`,
 and writes it back with a conditional write (If-Match on the ETag it read), so a
 concurrent edit (a superuser in the dashboard) is never overwritten: on a
-precondition failure it re-reads and tries again. Every other field is kept.
+precondition failure it re-reads and tries again. Every other field is kept, and
+a missing file is created.
 
 It never lowers `latest`, and by default a pre-release does not change it.
-A native family file (android, ios, javascript, rust) must already exist,
-because its floors (`minimum`/`old`) cannot be invented here; a wrapper file
-holds only `latest` and is created on first use.
+The floors (`minimum`/`old`) live in floors.json, which only the appserver
+writes: this step cannot read or write it.
 
 Needs only python3 (stdlib) and the AWS CLI v2, both on GitHub-hosted runners.
 """
@@ -112,7 +112,7 @@ def write(bucket, key, doc, etag, workdir):
         if "PreconditionFailed" in r.stderr or "ConditionalRequestConflict" in r.stderr:
             raise Retry()
         if etag and missing(r.stderr):
-            raise Retry()  # deleted since it was read: the next attempt sees it missing
+            raise Retry()  # deleted since it was read: the next attempt creates it
         sys.exit(f"::error::Writing s3://{bucket}/{key} failed: {r.stderr.strip()}")
 
 
@@ -122,17 +122,10 @@ def now():
 
 def update(sdk, version, bucket, workdir):
     """Returns a one-line description of what happened."""
-    key = f"sdk/meta/{sdk}/versions.json"
+    key = f"sdk/meta/{sdk}/latest.json"
     doc, etag = read(bucket, key, workdir)
 
     if doc is None:
-        if sdk in NATIVE:
-            sys.exit(
-                f"::error::s3://{bucket}/{key} does not exist. A native family file carries floors this step "
-                "cannot invent: seed it first, in the dashboard's superuser SDK versions page (once the appserver "
-                "that serves it is deployed) or by hand with `aws s3 cp versions.json s3://<bucket>/<key> "
-                "--acl public-read --content-type application/json --cache-control max-age=300`."
-            )
         doc = {"schema": SCHEMA, "sdk": sdk, "latest": version, "updated_at": now()}
         write(bucket, key, doc, None, workdir)
         return f"created {key} with latest {version}"
@@ -185,7 +178,7 @@ def main(argv=None):
             if summary:
                 with open(summary, "a", encoding="utf-8") as f:
                     f.write(f"### SDK version metadata\n\n{a.sdk}: {result}\n\n"
-                            f"https://{a.bucket}/sdk/meta/{a.sdk}/versions.json\n")
+                            f"https://{a.bucket}/sdk/meta/{a.sdk}/latest.json\n")
             return 0
     sys.exit(f"::error::Gave up after {ATTEMPTS} attempts: the file kept changing.")
 

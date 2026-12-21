@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   One IAM role per SDK for the update-sdk-metadata action
   (actions/update-sdk-metadata). Each role may only read and write its own SDK's
-  file, s3://<bucket>/sdk/meta/<id>/versions.json, and may only be assumed from
+  s3://<bucket>/sdk/meta/<id>/latest.json (never floors.json, which only the
+  appserver writes), and may only be assumed from
   that SDK's repository, from its GitHub Environment `sdk-metadata`.
   The GitHub OIDC provider is account-global and already exists (the viewer, the
   appserver and the android/cocoa deploys use it); this stack does not own it.
@@ -63,7 +64,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/android/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/android/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -94,7 +95,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/ios/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/ios/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -125,7 +126,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/javascript/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/javascript/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -156,7 +157,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/rust/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/rust/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -187,7 +188,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/flutter/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/flutter/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -218,7 +219,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/react_native/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/react_native/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -249,7 +250,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/kmp/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/kmp/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -280,7 +281,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/unity/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/unity/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -311,7 +312,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/capacitor/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/capacitor/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -342,7 +343,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/cordova/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/cordova/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket
@@ -373,7 +374,7 @@ Resources:
               # read-modify-write of this one file; PutObjectAcl for the public-read ACL the file is served by
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:PutObjectAcl]
-                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/dotnet/versions.json
+                Resource: !Sub arn:aws:s3:::${BucketName}/sdk/meta/dotnet/latest.json
               # lets a missing file read as 404 (NoSuchKey) rather than 403
               - Effect: Allow
                 Action: s3:ListBucket

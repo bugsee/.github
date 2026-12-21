@@ -96,7 +96,7 @@ class UpdateTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def path(self, sdk):
-        return os.path.join(self.s3, "download.bugsee.com", "sdk", "meta", sdk, "versions.json")
+        return os.path.join(self.s3, "download.bugsee.com", "sdk", "meta", sdk, "latest.json")
 
     def seed(self, sdk, doc):
         os.makedirs(os.path.dirname(self.path(sdk)), exist_ok=True)
@@ -117,22 +117,22 @@ class UpdateTest(unittest.TestCase):
             return f.read().splitlines()
 
     def test_sets_latest_and_keeps_every_other_field(self):
-        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0", "minimum": "1.19.11",
-                              "old": "2.0.0", "updated_at": "2026-12-01T00:00:00Z", "future": {"x": 1}})
+        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0",
+                              "updated_at": "2026-12-01T00:00:00Z", "future": {"x": 1}})
         r = self.run_script("--sdk", "android", "--version", "7.3.0")
         self.assertEqual(r.returncode, 0, r.stderr)
         doc = self.stored("android")
         self.assertEqual(doc["latest"], "7.3.0")
-        self.assertEqual((doc["minimum"], doc["old"], doc["future"]), ("1.19.11", "2.0.0", {"x": 1}))
+        self.assertEqual(doc["future"], {"x": 1})
         self.assertNotEqual(doc["updated_at"], "2026-12-01T00:00:00Z")
         self.assertIn("latest 7.2.0 -> 7.3.0", r.stdout)
 
     def test_writes_public_cached_json_with_if_match(self):
-        self.seed("ios", {"schema": 1, "sdk": "ios", "latest": "6.0.0", "minimum": "1.0.0", "old": "2.0.0"})
+        self.seed("ios", {"schema": 1, "sdk": "ios", "latest": "6.0.0"})
         self.run_script("--sdk", "ios", "--version", "6.1.0")
         put = [c for c in self.calls() if "put-object" in c][0]
         for part in ["--acl public-read", "--cache-control max-age=300", "--content-type application/json",
-                     "--if-match", "--key sdk/meta/ios/versions.json", "--bucket download.bugsee.com"]:
+                     "--if-match", "--key sdk/meta/ios/latest.json", "--bucket download.bugsee.com"]:
             self.assertIn(part, put)
 
     def test_accepts_a_tag_name(self):
@@ -142,7 +142,7 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(self.stored("flutter")["latest"], "9.1.0")
 
     def test_never_lowers_latest(self):
-        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0", "minimum": "1.0.0", "old": "2.0.0"})
+        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0"})
         for older in ["6.9.9", "7.2.0"]:
             r = self.run_script("--sdk", "android", "--version", older)
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -151,7 +151,7 @@ class UpdateTest(unittest.TestCase):
         self.assertFalse([c for c in self.calls() if "put-object" in c])
 
     def test_prerelease_is_ignored_by_default(self):
-        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0", "minimum": "1.0.0", "old": "2.0.0"})
+        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0"})
         r = self.run_script("--sdk", "android", "--version", "8.0.0-beta.1")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("pre-release", r.stdout)
@@ -159,13 +159,10 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(self.calls(), [])
 
     def test_prerelease_allowed(self):
-        self.seed("javascript", {"schema": 1, "sdk": "javascript", "latest": "0.1.0-beta.8",
-                                 "runtimes": {"node": {"minimum": "0.0.0-0", "old": "0.1.0-beta.1"}}})
+        self.seed("javascript", {"schema": 1, "sdk": "javascript", "latest": "0.1.0-beta.8"})
         r = self.run_script("--sdk", "javascript", "--version", "0.1.0-beta.9", "--allow-prerelease", "true")
         self.assertEqual(r.returncode, 0, r.stderr)
-        doc = self.stored("javascript")
-        self.assertEqual(doc["latest"], "0.1.0-beta.9")
-        self.assertEqual(doc["runtimes"], {"node": {"minimum": "0.0.0-0", "old": "0.1.0-beta.1"}})
+        self.assertEqual(self.stored("javascript")["latest"], "0.1.0-beta.9")
 
     def test_creates_a_missing_wrapper_file(self):
         r = self.run_script("--sdk", "react_native", "--version", "7.0.0")
@@ -175,14 +172,20 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(set(doc), {"schema", "sdk", "latest", "updated_at"})
         self.assertIn("--if-none-match *", [c for c in self.calls() if "put-object" in c][0])
 
-    def test_refuses_to_create_a_missing_native_file(self):
+    def test_creates_a_missing_native_file_too(self):
+        # latest.json holds no floors, so there is nothing to invent: every SDK's file is created on first use
         r = self.run_script("--sdk", "rust", "--version", "1.0.0")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("seed it first", r.stderr)
-        self.assertFalse(os.path.exists(self.path("rust")))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(set(self.stored("rust")), {"schema", "sdk", "latest", "updated_at"})
+
+    def test_never_touches_floors_json(self):
+        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0"})
+        self.run_script("--sdk", "android", "--version", "7.3.0")
+        for call in self.calls():
+            self.assertIn("--key sdk/meta/android/latest.json", call)
 
     def test_retries_when_the_file_changes_meanwhile(self):
-        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0", "minimum": "1.0.0", "old": "2.0.0"})
+        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0"})
         open(os.path.join(self.s3, ".race-1"), "w").close()
         r = self.run_script("--sdk", "android", "--version", "7.3.0")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -191,7 +194,7 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(len([c for c in self.calls() if "get-object" in c]), 2)
 
     def test_gives_up_after_five_attempts(self):
-        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0", "minimum": "1.0.0", "old": "2.0.0"})
+        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0"})
         for n in range(1, 6):
             open(os.path.join(self.s3, ".race-%d" % n), "w").close()
         r = self.run_script("--sdk", "android", "--version", "7.3.0")
@@ -222,24 +225,15 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(set(self.stored("flutter")), {"schema", "sdk", "latest", "updated_at"})
         self.assertIn("--if-none-match *", [c for c in self.calls() if "put-object" in c][-1])
 
-    def test_a_native_file_deleted_meanwhile_is_not_recreated(self):
-        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0", "minimum": "1.0.0", "old": "2.0.0"})
-        open(os.path.join(self.s3, ".delete-1"), "w").close()
-        r = self.run_script("--sdk", "android", "--version", "7.3.0")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("seed it first", r.stderr)
-        self.assertIn("--acl public-read", r.stderr)
-        self.assertFalse(os.path.exists(self.path("android")))
-
     def test_explains_a_403(self):
-        os.makedirs(os.path.join(self.s3, ".forbidden", "sdk", "meta", "kmp", "versions.json"))
+        os.makedirs(os.path.join(self.s3, ".forbidden", "sdk", "meta", "kmp", "latest.json"))
         r = self.run_script("--sdk", "kmp", "--version", "1.0.0")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("s3:ListBucket", r.stderr)
         self.assertEqual([c for c in self.calls() if "put-object" in c], [])
 
     def test_rejects_build_metadata(self):
-        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0", "minimum": "1.0.0", "old": "2.0.0"})
+        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0"})
         r = self.run_script("--sdk", "android", "--version", "7.3.0+42")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("build metadata", r.stderr)

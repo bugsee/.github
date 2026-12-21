@@ -12,33 +12,12 @@
 # Exit status: 0 when every repository passes, 1 otherwise.
 set -euo pipefail
 
-ORG=bugsee
-ENVIRONMENT=sdk-metadata
-
-# repository  expected deployment rule ("<type>:<pattern>", comma-separated), or "-" while the release has
-# no workflow yet: then the environment must exist, limited to selected branches and tags, with none listed,
-# so no run can enter it. Give such a repository its rule here when its release workflow lands.
-#
-# An allowed branch should also be protected: an environment limited to an unprotected branch admits anyone
-# who can push to that branch. That is only a warning, because some private repositories are on a plan without
-# branch protection; there the same people can already run the repository's publish workflow.
-EXPECTED=(
-  "bugsee-android branch:release"
-  "bugsee-cocoa branch:release"
-  "bugsee-kotlin-multiplatform branch:release"
-  "bugsee-flutter tag:v*"
-  "bugsee-react-native branch:main"
-  "bugsee-javascript branch:main"
-  "bugsee-rust -"
-  "bugsee-unity -"
-  "bugsee-capacitor -"
-  "bugsee-cordova -"
-  "bugsee-dotnet -"
-)
+# shellcheck source=iam/sdk-repos.sh
+. "$(dirname "$0")/sdk-repos.sh"
 
 failed=0
-for line in "${EXPECTED[@]}"; do
-  read -r repo expected <<<"$line"
+for line in "${SDK_REPOS[@]}"; do
+  read -r repo _ expected <<<"$line"
   if ! env_json=$(gh api "repos/$ORG/$repo/environments/$ENVIRONMENT" 2>/dev/null); then
     echo "FAIL $repo: no '$ENVIRONMENT' environment"
     failed=1

@@ -1,7 +1,7 @@
 name: Update SDK version metadata
 description: >
   After a release, set `latest` in the SDK's version file at
-  https://download.bugsee.com/sdk/meta/<sdk>/versions.json. Keeps every other
+  https://download.bugsee.com/sdk/meta/<sdk>/latest.json. Keeps every other
   field, never lowers `latest`, and by default ignores pre-releases.
   Needs `id-token: write` on the calling job.
 
@@ -66,7 +66,7 @@ runs:
         role-to-assume: ${{ inputs.role-to-assume }}
         aws-region: ${{ inputs.aws-region }}
 
-    - name: Update versions.json
+    - name: Update latest.json
       if: steps.role.outputs.configured == 'true'
       shell: bash
       env:

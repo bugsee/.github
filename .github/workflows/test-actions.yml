@@ -19,3 +19,5 @@ jobs:
         run: python3 -m unittest discover -s actions/update-sdk-metadata -v
       - name: Lint the IAM template
         run: pipx run cfn-lint iam/sdk-metadata-roles.yaml
+      - name: Lint the setup scripts
+        run: shellcheck -x iam/*.sh
