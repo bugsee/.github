@@ -27,6 +27,9 @@ NATIVE = ("android", "ios", "javascript", "rust")
 WRAPPERS = ("flutter", "react_native", "kmp", "unity", "capacitor", "cordova", "dotnet")
 SCHEMA = 1
 ATTEMPTS = 5
+# Any cache (CloudFront, browsers) may keep the file but must revalidate it before each use: a conditional
+# request answered 304 while the ETag is unchanged, so a new `latest` shows at once.
+CACHE_CONTROL = "no-cache"
 
 # semver.org's recommended pattern: no leading `v`, no leading zeros.
 SEMVER = re.compile(
@@ -105,7 +108,7 @@ def write(bucket, key, doc, etag, workdir):
     condition = ["--if-match", etag] if etag else ["--if-none-match", "*"]
     r = aws(
         "s3api", "put-object", "--bucket", bucket, "--key", key, "--body", body,
-        "--content-type", "application/json", "--cache-control", "max-age=300",
+        "--content-type", "application/json", "--cache-control", CACHE_CONTROL,
         "--acl", "public-read", *condition,
     )
     if r.returncode != 0:
