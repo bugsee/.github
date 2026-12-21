@@ -53,7 +53,8 @@ and only a job of that SDK's repository running in its `sdk-metadata` environmen
    what that repository's release runs from: the same rule as its publish environment (the `release` branch
    for android, cocoa and kmp, tags `v*` for flutter, `main` for react-native and javascript). Do this before
    the roles exist: a job that names a missing environment makes GitHub create it unrestricted, and then any
-   branch could assume the role. `iam/check-environments.sh` checks every repository; it must pass.
+   branch could assume the role. `iam/check-environments.sh` checks every repository; it must pass. A repository whose release has no
+   workflow yet gets the environment with no branch or tag allowed, so no run can enter it.
 2. Apply the stack (once, for all SDKs) and take each role ARN from its outputs.
 3. Set the environment's variable `SDK_METADATA_ROLE_ARN` to the ARN.
 4. Seed each native family file (`android`, `ios`, `javascript`, `rust`) before its first release, in the

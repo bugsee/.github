@@ -34,6 +34,8 @@ Parameters:
   GitHubEnvironment:
     Type: String
     Default: sdk-metadata
+    # The only environment iam/check-environments.sh verifies.
+    AllowedValues: [sdk-metadata]
 
 Resources:
   AndroidRole:

@@ -16,7 +16,12 @@ ORG=bugsee
 ENVIRONMENT=sdk-metadata
 
 # repository  expected deployment rule ("<type>:<pattern>", comma-separated), or "-" while the release has
-# no workflow yet: then the environment only has to exist and be restricted.
+# no workflow yet: then the environment must exist, limited to selected branches and tags, with none listed,
+# so no run can enter it. Give such a repository its rule here when its release workflow lands.
+#
+# An allowed branch should also be protected: an environment limited to an unprotected branch admits anyone
+# who can push to that branch. That is only a warning, because some private repositories are on a plan without
+# branch protection; there the same people can already run the repository's publish workflow.
 EXPECTED=(
   "bugsee-android branch:release"
   "bugsee-cocoa branch:release"
@@ -47,18 +52,36 @@ for line in "${EXPECTED[@]}"; do
   fi
   actual=$(gh api --paginate "repos/$ORG/$repo/environments/$ENVIRONMENT/deployment-branch-policies" \
     --jq '.branch_policies[] | "\(.type // "branch"):\(.name)"' | sort | paste -sd, -)
-  if [ -z "$actual" ]; then
-    echo "FAIL $repo: '$ENVIRONMENT' has no allowed branch or tag"
-    failed=1
-  elif [ "$expected" != "-" ] && [ "$actual" != "$(tr ',' '\n' <<<"$expected" | sort | paste -sd, -)" ]; then
-    echo "FAIL $repo: '$ENVIRONMENT' allows $actual, expected $expected"
-    failed=1
-  else
-    role="SDK_METADATA_ROLE_ARN not set"
-    if value=$(gh api "repos/$ORG/$repo/environments/$ENVIRONMENT/variables/SDK_METADATA_ROLE_ARN" --jq .value 2>/dev/null); then
-      role="role $value"
+  if [ "$expected" = "-" ]; then
+    if [ -n "$actual" ]; then
+      echo "FAIL $repo: '$ENVIRONMENT' allows $actual; it must allow nothing until the release has a workflow"
+      failed=1
+    else
+      echo "ok   $repo: locked (no branch or tag allowed)"
     fi
-    echo "ok   $repo: $actual, $role"
+    continue
   fi
+  if [ "$actual" != "$(tr ',' '\n' <<<"$expected" | sort | paste -sd, -)" ]; then
+    echo "FAIL $repo: '$ENVIRONMENT' allows ${actual:-nothing}, expected $expected"
+    failed=1
+    continue
+  fi
+  unprotected=""
+  for rule in ${actual//,/ }; do
+    if [ "${rule%%:*}" = "branch" ]; then
+      branch=${rule#branch:}
+      if [ "$(gh api "repos/$ORG/$repo/branches/$branch" --jq .protected 2>/dev/null)" != "true" ]; then
+        unprotected="$unprotected $branch"
+      fi
+    fi
+  done
+  if [ -n "$unprotected" ]; then
+    echo "WARN $repo: allowed branch(es)$unprotected not protected; anyone who can push there can assume the role"
+  fi
+  role="SDK_METADATA_ROLE_ARN not set"
+  if value=$(gh api "repos/$ORG/$repo/environments/$ENVIRONMENT/variables/SDK_METADATA_ROLE_ARN" --jq .value 2>/dev/null); then
+    role="role $value"
+  fi
+  echo "ok   $repo: $actual, $role"
 done
 exit "$failed"
