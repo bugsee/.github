@@ -9,7 +9,8 @@ Description: >
 
   After applying: store each role's ARN (stack outputs) as the variable
   SDK_METADATA_ROLE_ARN of the `sdk-metadata` environment in that SDK's repository,
-  and restrict that environment's deployment branches to `main` and tags `v*`.
+  and restrict that environment's deployment branches and tags to what the release runs from
+  (the same rule as the repository's publish environment).
 
 # Why the trust names numeric ids (repo:<org>@<orgId>/<repo>@<repoId>:...):
 # this org has GitHub's immutable OIDC subject claims enabled, so a role that trusts

@@ -46,15 +46,17 @@ Run it in its **own job**, after the publish job, so the only credential it can 
 and only a job of that SDK's repository running in its `sdk-metadata` environment can assume it. Per repository:
 
 1. Apply the stack (once, for all SDKs) and take the role ARN from its outputs.
-2. Create the environment `sdk-metadata`, restrict its deployment branches and tags to `main` and `v*`, and set
-   its variable `SDK_METADATA_ROLE_ARN` to the ARN.
+2. Create the environment `sdk-metadata` and restrict its deployment branches and tags to exactly what that
+   repository's release runs from: the same rule as its publish environment (for example the `release` branch
+   for android, cocoa and kmp, tags `v*` for flutter, `main` for react-native). Set its variable
+   `SDK_METADATA_ROLE_ARN` to the ARN.
 
 Why it is safe to keep this action in a public repository:
 
 - Forks cannot use the roles: the trust names the repository's numeric id, and fork pull requests get no OIDC
   token.
 - A branch pushed to an SDK repository cannot enter the `sdk-metadata` environment, because the environment
-  only accepts `main` and `v*`.
+  only accepts the branch or tags the release runs from.
 - Callers pin this action by commit SHA, so a change here reaches an SDK only through a reviewed PR that moves
   the pin.
 - The worst a compromised step can do is write a wrong version file for one SDK.
