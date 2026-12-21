@@ -7,10 +7,13 @@ Description: >
   The GitHub OIDC provider is account-global and already exists (the viewer, the
   appserver and the android/cocoa deploys use it); this stack does not own it.
 
+  BEFORE applying: create the `sdk-metadata` environment in every SDK repository,
+  restricted to the branch or tags its release runs from (the same rule as its publish
+  environment), and run iam/check-environments.sh until it passes. A job naming a
+  missing environment makes GitHub create it unrestricted, and these roles trust
+  any job in that environment.
   After applying: store each role's ARN (stack outputs) as the variable
-  SDK_METADATA_ROLE_ARN of the `sdk-metadata` environment in that SDK's repository,
-  and restrict that environment's deployment branches and tags to what the release runs from
-  (the same rule as the repository's publish environment).
+  SDK_METADATA_ROLE_ARN of that environment.
 
 # Why the trust names numeric ids (repo:<org>@<orgId>/<repo>@<repoId>:...):
 # this org has GitHub's immutable OIDC subject claims enabled, so a role that trusts
@@ -63,9 +66,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/android/versions.json
 
   IosRole:
     Type: AWS::IAM::Role
@@ -97,9 +97,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/ios/versions.json
 
   JavascriptRole:
     Type: AWS::IAM::Role
@@ -131,9 +128,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/javascript/versions.json
 
   RustRole:
     Type: AWS::IAM::Role
@@ -165,9 +159,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/rust/versions.json
 
   FlutterRole:
     Type: AWS::IAM::Role
@@ -199,9 +190,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/flutter/versions.json
 
   ReactNativeRole:
     Type: AWS::IAM::Role
@@ -233,9 +221,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/react_native/versions.json
 
   KmpRole:
     Type: AWS::IAM::Role
@@ -267,9 +252,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/kmp/versions.json
 
   UnityRole:
     Type: AWS::IAM::Role
@@ -301,9 +283,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/unity/versions.json
 
   CapacitorRole:
     Type: AWS::IAM::Role
@@ -335,9 +314,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/capacitor/versions.json
 
   CordovaRole:
     Type: AWS::IAM::Role
@@ -369,9 +345,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/cordova/versions.json
 
   DotnetRole:
     Type: AWS::IAM::Role
@@ -403,9 +376,6 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${BucketName}
-                Condition:
-                  StringEquals:
-                    s3:prefix: sdk/meta/dotnet/versions.json
 
 Outputs:
   AndroidRoleArn:

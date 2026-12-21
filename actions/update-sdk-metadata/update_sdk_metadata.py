@@ -69,6 +69,10 @@ def compare(a, b):
     return (len(pre_a) > len(pre_b)) - (len(pre_a) < len(pre_b))
 
 
+def missing(stderr):
+    return "NoSuchKey" in stderr or "(404)" in stderr
+
+
 def aws(*args):
     return subprocess.run(["aws", *args], capture_output=True, text=True)
 
@@ -78,9 +82,13 @@ def read(bucket, key, workdir):
     out = os.path.join(workdir, "current.json")
     r = aws("s3api", "get-object", "--bucket", bucket, "--key", key, out)
     if r.returncode != 0:
-        if "NoSuchKey" in r.stderr or "(404)" in r.stderr:
+        if missing(r.stderr):
             return None, None
-        sys.exit(f"::error::Reading s3://{bucket}/{key} failed: {r.stderr.strip()}")
+        hint = ""
+        if "AccessDenied" in r.stderr or "(403)" in r.stderr:
+            hint = (" S3 answers 403, not 404, for a missing file when the role lacks s3:ListBucket on the bucket:"
+                    " check the role in iam/sdk-metadata-roles.yaml.")
+        sys.exit(f"::error::Reading s3://{bucket}/{key} failed: {r.stderr.strip()}{hint}")
     etag = json.loads(r.stdout)["ETag"]
     with open(out, encoding="utf-8") as f:
         try:
@@ -103,6 +111,8 @@ def write(bucket, key, doc, etag, workdir):
     if r.returncode != 0:
         if "PreconditionFailed" in r.stderr or "ConditionalRequestConflict" in r.stderr:
             raise Retry()
+        if etag and missing(r.stderr):
+            raise Retry()  # deleted since it was read: the next attempt sees it missing
         sys.exit(f"::error::Writing s3://{bucket}/{key} failed: {r.stderr.strip()}")
 
 
@@ -119,7 +129,9 @@ def update(sdk, version, bucket, workdir):
         if sdk in NATIVE:
             sys.exit(
                 f"::error::s3://{bucket}/{key} does not exist. A native family file carries floors this step "
-                "cannot invent: seed it first (superuser dashboard, SDK versions)."
+                "cannot invent: seed it first, in the dashboard's superuser SDK versions page (once the appserver "
+                "that serves it is deployed) or by hand with `aws s3 cp versions.json s3://<bucket>/<key> "
+                "--acl public-read --content-type application/json --cache-control max-age=300`."
             )
         doc = {"schema": SCHEMA, "sdk": sdk, "latest": version, "updated_at": now()}
         write(bucket, key, doc, None, workdir)
@@ -154,6 +166,9 @@ def main(argv=None):
     parsed = parse(version)
     if not parsed:
         sys.exit(f"::error::'{a.version}' is not a semver version (x.y.z[-pre]).")
+    if "+" in version:
+        # The appserver and the dashboard reject a file whose versions carry build metadata.
+        sys.exit(f"::error::'{a.version}' has build metadata (+...); release versions are x.y.z[-pre].")
     if parsed[1] and a.allow_prerelease != "true":
         print(f"::notice::{version} is a pre-release; latest is not changed (allow-prerelease: false).")
         return 0

@@ -16,10 +16,17 @@ inputs:
     required: true
   role-to-assume:
     description: >
-      ARN of this SDK's IAM role (iam/sdk-metadata-roles.yaml). Empty: the step
-      warns and does nothing, so a repo can adopt the step before its role exists.
+      ARN of this SDK's IAM role (iam/sdk-metadata-roles.yaml). Empty fails the
+      step, unless allow-missing-role is 'true'.
     required: false
     default: ""
+  allow-missing-role:
+    description: >
+      'true' turns an empty role-to-assume into a warning that skips the update.
+      Only for a repository whose role is not set up yet: remove it once it is,
+      or `latest` silently goes stale again.
+    required: false
+    default: "false"
   allow-prerelease:
     description: "'true' lets a pre-release become `latest`."
     required: false
@@ -39,8 +46,13 @@ runs:
       shell: bash
       env:
         ROLE: ${{ inputs.role-to-assume }}
+        ALLOW_MISSING: ${{ inputs.allow-missing-role }}
       run: |
         if [ -z "$ROLE" ]; then
+          if [ "$ALLOW_MISSING" != "true" ]; then
+            echo "::error::No role-to-assume (SDK_METADATA_ROLE_ARN is not set in the sdk-metadata environment): the SDK version file was NOT updated."
+            exit 1
+          fi
           echo "::warning::No role-to-assume (SDK_METADATA_ROLE_ARN is not set): the SDK version file was NOT updated."
           echo "configured=false" >> "$GITHUB_OUTPUT"
         else

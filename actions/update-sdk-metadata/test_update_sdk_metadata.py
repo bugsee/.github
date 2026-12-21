@@ -20,7 +20,8 @@ import update_sdk_metadata as m  # noqa: E402
 
 # A fake `aws s3api get-object|put-object` that stores objects as files under $FAKE_S3, with S3's
 # conditional-write semantics. $FAKE_S3/.race-<n> makes the n-th put fail with PreconditionFailed once
-# (a concurrent writer); every call is appended to $FAKE_S3/.calls.
+# (a concurrent writer), and $FAKE_S3/.delete-<n> deletes the object just before the n-th put; every call is
+# appended to $FAKE_S3/.calls. A key under $FAKE_S3/.forbidden/ answers 403, as S3 does without s3:ListBucket.
 FAKE_AWS = textwrap.dedent(
     r'''
     #!/usr/bin/env python3
@@ -34,6 +35,9 @@ FAKE_AWS = textwrap.dedent(
     path = os.path.join(root, opt("--bucket"), opt("--key"))
     etag = lambda b: '"%s"' % hashlib.md5(b).hexdigest()
     if args[:2] == ["s3api", "get-object"]:
+        if os.path.exists(os.path.join(root, ".forbidden", opt("--key"))):
+            sys.stderr.write("An error occurred (AccessDenied) when calling the GetObject operation: Access Denied\n")
+            sys.exit(254)
         if not os.path.exists(path):
             sys.stderr.write("An error occurred (NoSuchKey) when calling the GetObject operation\n"); sys.exit(254)
         data = open(path, "rb").read()
@@ -42,7 +46,12 @@ FAKE_AWS = textwrap.dedent(
     if args[:2] == ["s3api", "put-object"]:
         puts = len([l for l in open(os.path.join(root, ".calls")) if "put-object" in l])
         race = os.path.join(root, ".race-%d" % puts)
+        if os.path.exists(os.path.join(root, ".delete-%d" % puts)) and os.path.exists(path):
+            os.remove(path)
         exists = os.path.exists(path)
+        if opt("--if-match") and not exists:
+            # real S3: If-Match on a key that does not exist is a 404, not a 412
+            sys.stderr.write("An error occurred (NoSuchKey) when calling the PutObject operation\n"); sys.exit(254)
         if os.path.exists(race) or (opt("--if-none-match") == "*" and exists) or (
             opt("--if-match") and (not exists or etag(open(path, "rb").read()) != opt("--if-match"))
         ):
@@ -203,6 +212,38 @@ class UpdateTest(unittest.TestCase):
         r = self.run_script("--sdk", "ios", "--version", "7.3.0")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("not valid JSON", r.stderr)
+
+    def test_retries_when_the_file_is_deleted_meanwhile(self):
+        self.seed("flutter", {"schema": 1, "sdk": "flutter", "latest": "9.0.3", "extra": True})
+        open(os.path.join(self.s3, ".delete-1"), "w").close()
+        r = self.run_script("--sdk", "flutter", "--version", "9.1.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("retrying (1/5)", r.stdout)
+        self.assertEqual(set(self.stored("flutter")), {"schema", "sdk", "latest", "updated_at"})
+        self.assertIn("--if-none-match *", [c for c in self.calls() if "put-object" in c][-1])
+
+    def test_a_native_file_deleted_meanwhile_is_not_recreated(self):
+        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0", "minimum": "1.0.0", "old": "2.0.0"})
+        open(os.path.join(self.s3, ".delete-1"), "w").close()
+        r = self.run_script("--sdk", "android", "--version", "7.3.0")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("seed it first", r.stderr)
+        self.assertIn("--acl public-read", r.stderr)
+        self.assertFalse(os.path.exists(self.path("android")))
+
+    def test_explains_a_403(self):
+        os.makedirs(os.path.join(self.s3, ".forbidden", "sdk", "meta", "kmp", "versions.json"))
+        r = self.run_script("--sdk", "kmp", "--version", "1.0.0")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("s3:ListBucket", r.stderr)
+        self.assertEqual([c for c in self.calls() if "put-object" in c], [])
+
+    def test_rejects_build_metadata(self):
+        self.seed("android", {"schema": 1, "sdk": "android", "latest": "7.2.0", "minimum": "1.0.0", "old": "2.0.0"})
+        r = self.run_script("--sdk", "android", "--version", "7.3.0+42")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("build metadata", r.stderr)
+        self.assertEqual(self.calls(), [])
 
     def test_rejects_bad_input(self):
         self.assertNotEqual(self.run_script("--sdk", "android", "--version", "7.3").returncode, 0)
