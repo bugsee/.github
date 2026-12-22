@@ -3,8 +3,9 @@
 # them is deployed:
 #   - floors.json for the four native families, with the floors the appserver enforced from its config
 #     (the same values as its built-in defaults, code/components/shared/sdk-versions/sdk-versions.defaults.js);
-#   - latest.json with each SDK's current release, checked on its registry on 2026-12-21. A release pipeline
-#     creates a missing latest.json on its own, so an SDK not listed here appears with its next release.
+#   - latest.json with each SDK's current release, checked on its registry on 2026-12-21 (react_native, unity,
+#     cordova and dotnet on 2026-12-22). A release pipeline creates a missing latest.json on its own, so an SDK
+#     not listed here appears with its next release. Capacitor is not listed: it has no published release yet.
 # A file that already exists is left alone (If-None-Match), so this is safe to re-run; change an existing
 # file in the dashboard's superuser SDK versions page instead.
 #
@@ -65,5 +66,9 @@ put javascript latest.json "$(latest javascript 0.1.0-beta.9)" # npm @bugsee/bro
 put rust latest.json "$(latest rust 0.1.0)"               # not published yet; the crate version
 put flutter latest.json "$(latest flutter 9.0.5)"         # pub.dev bugsee_flutter
 put kmp latest.json "$(latest kmp 0.2.0)"                 # Maven Central com.bugsee:bugsee-kotlin-multiplatform
+put react_native latest.json "$(latest react_native 6.0.5)" # npm react-native-bugsee dist-tag latest
+put unity latest.json "$(latest unity 7.0.0-beta.4)"      # UPM git tags of github.com/bugsee/bugsee-unity
+put cordova latest.json "$(latest cordova 7.0.1)"         # npm com.bugsee.cordova-plugin dist-tag latest
+put dotnet latest.json "$(latest dotnet 6.0.3)"           # NuGet Bugsee
 
 $apply || { echo; echo "Dry run. Re-run with --apply to upload."; }
