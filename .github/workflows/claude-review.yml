@@ -6,6 +6,15 @@ name: Claude PR Review
 
 on:
   workflow_call:
+    inputs:
+      # Where a private repository's review runs: a runs-on value as JSON, a label string
+      # ('"ubuntu-latest"') or a label array ('["self-hosted","Linux","ARM64"]'). Public
+      # repositories ignore it and always use ubuntu-latest, so PR code from a public repo never
+      # runs on our own machines. A value that is not valid JSON (including '') fails the job.
+      runner:
+        type: string
+        required: false
+        default: '"ubuntu-latest"'
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
@@ -32,13 +41,16 @@ jobs:
       github.actor != 'bugsee-ai-skills-sync[bot]' &&
       (github.actor != 'coderabbitai[bot]' ||
         (github.event.action == 'labeled' && github.event.label.name == 'deep-review'))
-    # GitHub-hosted runners for every repository, public and private: each run gets a
-    # fresh VM, so PR code never runs on our own machines. (Private repos used to go to
-    # the self-hosted ARM64 pool.)
-    runs-on: ubuntu-latest
+    # GitHub-hosted by default: each run gets a fresh VM, so PR code never runs on our own
+    # machines. A private repository may choose another runner through the `runner` input
+    # (e.g. the self-hosted ARM64 pool when GitHub-hosted minutes are unavailable); public
+    # repositories always stay on ubuntu-latest.
+    runs-on: ${{ github.event.repository.private && fromJSON(inputs.runner) || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       CLAUDE_CODE_VERSION: "2.1.308"
+      # On a persistent self-hosted runner the auto-updater would repoint ~/.local/bin/claude.
+      DISABLE_AUTOUPDATER: "1"
     # One review at a time per PR: a new push or the label being added replaces a run in progress.
     concurrency:
       group: claude-review-${{ github.repository }}-${{ github.event.pull_request.number }}
@@ -72,7 +84,8 @@ jobs:
       # No actions/cache here on purpose. This workflow only runs on pull_request, and a cache
       # saved from a PR is visible to that PR alone, so every PR stored its own 349 MB copy
       # (claude-code-Linux-<arch>-<version>) and nothing could ever reuse one. GitHub-hosted
-      # runners start clean, so each run installs the pinned version once.
+      # runners start clean, so each run installs the pinned version once; a persistent
+      # self-hosted runner reuses the copy already in ~/.local/bin.
       - name: Install Claude Code
         id: claude
         # Explicit shell: the default `bash -e {0}` has no pipefail, so a 429 from curl
@@ -80,6 +93,12 @@ jobs:
         shell: bash
         run: |
           BIN="$HOME/.local/bin/claude"
+          # Self-hosted runners on one machine may share $HOME: serialise installs so two jobs
+          # never write the same ~/.local/bin/claude at once. A no-op on GitHub-hosted runners.
+          if command -v flock >/dev/null; then
+            exec 9>"$HOME/.claude-install.lock"
+            flock 9
+          fi
           if ! "$BIN" --version 2>/dev/null | grep -qF "$CLAUDE_CODE_VERSION"; then
             installed=false
             for i in 1 2 3 4 5 6; do
