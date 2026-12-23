@@ -9,7 +9,7 @@ on:
     inputs:
       # Where a private repository's review runs: a runs-on value as JSON, a label string
       # ('"ubuntu-latest"') or a label array ('["self-hosted","Linux","ARM64"]'). Public
-      # repositories ignore it and always use ubuntu-latest, so PR code from a public repo never
+      # repositories and fork PRs ignore it and always use ubuntu-latest, so their PR code never
       # runs on our own machines. A value that is not valid JSON (including '') fails the job.
       runner:
         type: string
@@ -43,9 +43,11 @@ jobs:
         (github.event.action == 'labeled' && github.event.label.name == 'deep-review'))
     # GitHub-hosted by default: each run gets a fresh VM, so PR code never runs on our own
     # machines. A private repository may choose another runner through the `runner` input
-    # (e.g. the self-hosted ARM64 pool when GitHub-hosted minutes are unavailable); public
-    # repositories always stay on ubuntu-latest.
-    runs-on: ${{ github.event.repository.private && fromJSON(inputs.runner) || 'ubuntu-latest' }}
+    # (e.g. the self-hosted ARM64 pool when GitHub-hosted minutes are unavailable). Public
+    # repositories, and PRs whose head is a fork, always stay on ubuntu-latest. The `if` above
+    # already skips fork PRs; the fork check is repeated here so the runner choice never
+    # depends on it.
+    runs-on: ${{ github.event.repository.private && github.event.pull_request.head.repo.full_name == github.repository && fromJSON(inputs.runner) || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       CLAUDE_CODE_VERSION: "2.1.308"
